@@ -1601,11 +1601,11 @@ private fun SettingsScreen(prefs: SharedPreferences, onSaved: () -> Unit) {
                     HorizontalDivider()
                     if (appearance == "glass") {
                         HorizontalDivider()
-                        Text(translated("شفافية الزجاج: ${(glassOpacity * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
+                        Text("${ruvenText(translated("شفافية الزجاج"), "Glass transparency", isEnglish)}: ${(glassOpacity * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Bold)
                         Slider(value = glassOpacity, onValueChange = { glassOpacity = it; saved = false }, valueRange = 0.35f..0.94f)
-                        Text(translated("وهج الإضاءة: ${(glassGlow * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
+                        Text("${ruvenText(translated("وهج الإضاءة"), "Glow intensity", isEnglish)}: ${(glassGlow * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Bold)
                         Slider(value = glassGlow, onValueChange = { glassGlow = it; saved = false }, valueRange = 0.05f..1f)
-                        Text(translated("تمويه الخلفية: ${glassBlur.toInt()}"), color = Ink, fontWeight = FontWeight.Bold)
+                        Text("${ruvenText(translated("تمويه الخلفية"), "Background blur", isEnglish)}: ${glassBlur.toInt()} dp", color = Ink, fontWeight = FontWeight.Bold)
                         Slider(value = glassBlur, onValueChange = { glassBlur = it; saved = false }, valueRange = 0f..28f)
                     }
                     Text(translated("حجم الخط: ${(fontScale * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
