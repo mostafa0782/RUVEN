@@ -1160,20 +1160,20 @@ private fun RuvenAuthenticatedApp(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(15.dp),
                                         strokeWidth = 2.dp,
-                                        color = Blue
+                                        color = if (glassEnabled) Color(0xFF9FE8FF) else Blue
                                     )
                                 } else {
                                     Icon(
                                         Icons.Rounded.Refresh,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
-                                        tint = Blue
+                                        tint = if (glassEnabled) Color(0xFF9FE8FF) else Blue
                                     )
                                 }
                                 Spacer(Modifier.width(5.dp))
                                 Text(
                                     if (checkingUpdate) ruvenText(translated("جارٍ الفحص…"), "Checking…", isEnglish) else ruvenText(translated("تحقق من التحديثات"), "Check for updates", isEnglish),
-                                    color = Blue,
+                                    color = if (glassEnabled) Color(0xFF9FE8FF) else Blue,
                                     fontSize = 11.sp,
                                     maxLines = 1
                                 )
