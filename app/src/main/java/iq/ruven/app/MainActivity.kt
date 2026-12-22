@@ -542,6 +542,9 @@ private val ruvenEnglishLabels = mapOf(
     "العربية" to "Arabic",
     "Mixed • عناوين إنجليزية وشرح عربي" to "Mixed • English headings and Arabic details",
     "المظهر" to "Appearance",
+    "شفافية الزجاج" to "Glass transparency",
+    "وهج الإضاءة" to "Glow intensity",
+    "تمويه الخلفية" to "Background blur",
     "داكن" to "Dark",
     "زجاجي" to "Glass",
     "الخلفية" to "Background",
@@ -999,7 +1002,7 @@ private fun RuvenAuthenticatedApp(
     var settingsVersion by remember { mutableIntStateOf(0) }
     val settingsSnapshot = remember(settingsVersion) {
         Triple(
-            prefs.getString("settings_appearance", "dark") ?: "dark",
+            prefs.getString("settings_appearance", "glass") ?: "glass",
             prefs.getFloat("settings_font_scale", 1.0f),
             prefs.getString("settings_background", "navy") ?: "navy"
         )
@@ -1132,15 +1135,15 @@ private fun RuvenAuthenticatedApp(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text(translated("RUVEN"), color = Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                        Text(ruvenText(translated("منظومتك المدرسية"), "Your school system", isEnglish), color = Muted, fontSize = 11.sp)
+                        Text(translated("RUVEN"), color = if (glassEnabled) Color(0xFF9FE8FF) else Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        Text(ruvenText(translated("منظومتك المدرسية"), "Your school system", isEnglish), color = if (glassEnabled) Color(0xFFC0D8EC) else Muted, fontSize = 11.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(profile.fullName, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(profile.fullName, color = if (glassEnabled) Color(0xFFF0F7FF) else Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(roleLabel(role), color = Blue, fontSize = 11.sp)
+                            Text(roleLabel(role), color = if (glassEnabled) Color(0xFF9FE8FF) else Blue, fontSize = 11.sp)
                             IconButton(onClick = onRefresh) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = ruvenText(translated("تحديث المحتوى والإشعارات"), "Refresh content and notifications", isEnglish), tint = Blue)
+                                Icon(Icons.Rounded.Refresh, contentDescription = ruvenText(translated("تحديث المحتوى والإشعارات"), "Refresh content and notifications", isEnglish), tint = if (glassEnabled) Color(0xFF9FE8FF) else Blue)
                             }
                             TextButton(
                                 onClick = onCheckUpdates,
@@ -1552,9 +1555,12 @@ private fun NotificationsScreen(
 @Composable
 private fun SettingsScreen(prefs: SharedPreferences, onSaved: () -> Unit) {
     var language by remember { mutableStateOf(prefs.getString("settings_language", "ar") ?: "ar") }
-    var appearance by remember { mutableStateOf(prefs.getString("settings_appearance", "dark") ?: "dark") }
+    var appearance by remember { mutableStateOf(prefs.getString("settings_appearance", "glass") ?: "glass") }
     var fontScale by remember { mutableFloatStateOf(prefs.getFloat("settings_font_scale", 1.0f)) }
     var background by remember { mutableStateOf(prefs.getString("settings_background", "navy") ?: "navy") }
+    var glassOpacity by remember { mutableFloatStateOf(prefs.getFloat("settings_glass_opacity", 0.78f).coerceIn(0.25f, 0.96f)) }
+    var glassGlow by remember { mutableFloatStateOf(prefs.getFloat("settings_glass_glow", 0.58f).coerceIn(0f, 1f)) }
+    var glassBlur by remember { mutableFloatStateOf(prefs.getFloat("settings_glass_blur", 16f).coerceIn(0f, 28f)) }
     var saved by remember { mutableStateOf(false) }
     val backgroundOptions = listOf(
         "navy" to ("كحلي زجاجي" to Color(0xFF101B32)),
@@ -1587,6 +1593,15 @@ private fun SettingsScreen(prefs: SharedPreferences, onSaved: () -> Unit) {
                         }
                     }
                     HorizontalDivider()
+                    if (appearance == "glass") {
+                        HorizontalDivider()
+                        Text(translated("شفافية الزجاج: ${(glassOpacity * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
+                        Slider(value = glassOpacity, onValueChange = { glassOpacity = it; saved = false }, valueRange = 0.35f..0.94f)
+                        Text(translated("وهج الإضاءة: ${(glassGlow * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
+                        Slider(value = glassGlow, onValueChange = { glassGlow = it; saved = false }, valueRange = 0.05f..1f)
+                        Text(translated("تمويه الخلفية: ${glassBlur.toInt()}"), color = Ink, fontWeight = FontWeight.Bold)
+                        Slider(value = glassBlur, onValueChange = { glassBlur = it; saved = false }, valueRange = 0f..28f)
+                    }
                     Text(translated("حجم الخط: ${(fontScale * 100).toInt()}%"), color = Ink, fontWeight = FontWeight.Bold)
                     Slider(value = fontScale, onValueChange = { fontScale = it; saved = false }, valueRange = 0.85f..1.3f)
                     Text(translated("الخلفية"), color = Ink, fontWeight = FontWeight.Bold)
@@ -1605,6 +1620,9 @@ private fun SettingsScreen(prefs: SharedPreferences, onSaved: () -> Unit) {
                                 .putString("settings_appearance", appearance)
                                 .putFloat("settings_font_scale", fontScale)
                                 .putString("settings_background", background)
+                                .putFloat("settings_glass_opacity", glassOpacity)
+                                .putFloat("settings_glass_glow", glassGlow)
+                                .putFloat("settings_glass_blur", glassBlur)
                                 .apply()
                             saved = true
                             onSaved()
