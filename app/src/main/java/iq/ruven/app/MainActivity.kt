@@ -1075,7 +1075,13 @@ private fun RuvenAuthenticatedApp(
                     blur = glassBlur
                 )
             }
-            Scaffold(containerColor = if (wallpaperBitmap != null) appBackground.copy(alpha = if (glassEnabled) 0.12f else 0.82f) else appBackground, bottomBar = {
+            Scaffold(
+                containerColor = when {
+                    glassEnabled -> if (wallpaperBitmap != null) appBackground.copy(alpha = 0.10f) else Color.Transparent
+                    wallpaperBitmap != null -> appBackground.copy(alpha = 0.82f)
+                    else -> appBackground
+                },
+                bottomBar = {
             val tabs = buildList {
                 add(RuvenTab.Home to Icons.Rounded.Home)
                 add(RuvenTab.Schedule to Icons.Rounded.CalendarMonth)
