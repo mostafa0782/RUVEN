@@ -26,6 +26,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -243,6 +245,120 @@ private enum class RuvenTab(val title: String, val englishTitle: String) {
     Preparations("التحاضير", "Preparations"), Notices("الإعلانات", "Announcements"), Workflows("العمليات المدرسية", "School workflows"),
     Admin("الحسابات", "Accounts"), Sections("الشعب", "Sections"), Roster("سجل الطلاب", "Student roster"),
     TeacherAssignments("إسناد المواد", "Teacher assignments"), Notifications("الإشعارات", "Notifications"), Settings("الإعدادات", "Settings")
+}
+
+@Composable
+private fun LiquidGlassNavigationBar(
+    tabs: List<Pair<RuvenTab, ImageVector>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    isEnglish: Boolean,
+    glassOpacity: Float,
+    glassGlow: Float
+) {
+    val shellAlpha = (0.62f + glassOpacity * 0.22f).coerceIn(0.68f, 0.9f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF24496B).copy(alpha = shellAlpha),
+                        Color(0xFF142A46).copy(alpha = shellAlpha * 0.96f),
+                        Color(0xFF1C3554).copy(alpha = shellAlpha)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.48f),
+                        Cyan.copy(alpha = 0.22f + glassGlow * 0.18f),
+                        Color.White.copy(alpha = 0.08f)
+                    )
+                ),
+                shape = RoundedCornerShape(28.dp)
+            )
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { index, item ->
+                val selected = selectedIndex == index
+                val itemWidth by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (selected) 116.dp else 52.dp,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = 280,
+                        easing = androidx.compose.animation.core.FastOutSlowInEasing
+                    ),
+                    label = "ruven-glass-tab-width"
+                )
+                val itemColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) {
+                        Color(0xFF4A9FD0).copy(alpha = 0.28f + glassGlow * 0.12f)
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = androidx.compose.animation.core.tween(220),
+                    label = "ruven-glass-tab-color"
+                )
+                val iconColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) Color.White else Color(0xFFB8CDE3),
+                    animationSpec = androidx.compose.animation.core.tween(220),
+                    label = "ruven-glass-icon-color"
+                )
+                Box(
+                    modifier = Modifier
+                        .width(itemWidth)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(itemColor)
+                        .then(
+                            if (selected) Modifier.border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.22f),
+                                RoundedCornerShape(19.dp)
+                            ) else Modifier
+                        )
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = item.second,
+                            contentDescription = if (isEnglish) item.first.englishTitle else item.first.title,
+                            tint = iconColor,
+                            modifier = Modifier.size(if (selected) 23.dp else 21.dp)
+                        )
+                        AnimatedVisibility(
+                            visible = selected,
+                            enter = fadeIn(androidx.compose.animation.core.tween(180)),
+                            exit = fadeOut(androidx.compose.animation.core.tween(120))
+                        ) {
+                            Text(
+                                text = if (isEnglish) item.first.englishTitle else item.first.title,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private val ruvenEnglishLabels = mapOf(
@@ -887,27 +1003,38 @@ private fun RuvenAuthenticatedApp(
                 }
             }
             Scaffold(containerColor = if (wallpaperBitmap != null) appBackground.copy(alpha = if (glassEnabled) 0.12f else 0.82f) else appBackground, bottomBar = {
-            NavigationBar(containerColor = appSurface, tonalElevation = 8.dp) {
-                val tabs = buildList {
-                    add(RuvenTab.Home to Icons.Rounded.Home)
-                    add(RuvenTab.Schedule to Icons.Rounded.CalendarMonth)
-                    add(RuvenTab.Homework to Icons.AutoMirrored.Rounded.MenuBook)
-                    add(RuvenTab.Preparations to Icons.Rounded.Description)
-                    add(RuvenTab.Notices to Icons.AutoMirrored.Rounded.Announcement)
-                    add(RuvenTab.Workflows to Icons.Rounded.Description)
-                    if (role == SchoolRole.OWNER) {
-                        add(RuvenTab.Admin to Icons.Rounded.School)
-                        add(RuvenTab.Sections to Icons.Rounded.School)
-                        add(RuvenTab.Roster to Icons.Rounded.Person)
-                        add(RuvenTab.TeacherAssignments to Icons.AutoMirrored.Rounded.MenuBook)
-                    }
-                    add(RuvenTab.Notifications to Icons.Rounded.Notifications)
-                    add(RuvenTab.Settings to Icons.Rounded.Settings)
+            val tabs = buildList {
+                add(RuvenTab.Home to Icons.Rounded.Home)
+                add(RuvenTab.Schedule to Icons.Rounded.CalendarMonth)
+                add(RuvenTab.Homework to Icons.AutoMirrored.Rounded.MenuBook)
+                add(RuvenTab.Preparations to Icons.Rounded.Description)
+                add(RuvenTab.Notices to Icons.AutoMirrored.Rounded.Announcement)
+                add(RuvenTab.Workflows to Icons.Rounded.Description)
+                if (role == SchoolRole.OWNER) {
+                    add(RuvenTab.Admin to Icons.Rounded.School)
+                    add(RuvenTab.Sections to Icons.Rounded.School)
+                    add(RuvenTab.Roster to Icons.Rounded.Person)
+                    add(RuvenTab.TeacherAssignments to Icons.AutoMirrored.Rounded.MenuBook)
                 }
-                tabs.forEachIndexed { i, item ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(item.second, contentDescription = if (isEnglish) item.first.englishTitle else item.first.title) },
-                        label = { Text(if (isEnglish) item.first.englishTitle else item.first.title, fontSize = 10.sp, maxLines = 1) }, alwaysShowLabel = true)
+                add(RuvenTab.Notifications to Icons.Rounded.Notifications)
+                add(RuvenTab.Settings to Icons.Rounded.Settings)
+            }
+            if (glassEnabled) {
+                LiquidGlassNavigationBar(
+                    tabs = tabs,
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                    isEnglish = isEnglish,
+                    glassOpacity = glassOpacity,
+                    glassGlow = glassGlow
+                )
+            } else {
+                NavigationBar(containerColor = appSurface, tonalElevation = 8.dp) {
+                    tabs.forEachIndexed { i, item ->
+                        NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                            icon = { Icon(item.second, contentDescription = if (isEnglish) item.first.englishTitle else item.first.title) },
+                            label = { Text(if (isEnglish) item.first.englishTitle else item.first.title, fontSize = 10.sp, maxLines = 1) }, alwaysShowLabel = true)
+                    }
                 }
             }
         }) { padding ->
