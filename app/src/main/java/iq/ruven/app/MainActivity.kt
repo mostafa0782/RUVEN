@@ -104,7 +104,7 @@ private fun ruvenCardColors(base: Color = Color.White): CardColors {
     val enabled = LocalRuvenGlass.current
     val opacity = LocalRuvenGlassOpacity.current
     val glow = LocalRuvenGlassGlow.current
-    val glass = Color(0xFFBBDFF5).copy(alpha = (0.70f + opacity * 0.22f).coerceIn(0.70f, 0.92f))
+    val glass = Color(0xFFBBDFF5).copy(alpha = (0.64f + opacity * 0.20f + glow * 0.08f).coerceIn(0.68f, 0.94f))
     return CardDefaults.cardColors(
         containerColor = if (enabled) glass else base,
         contentColor = Ink
@@ -160,7 +160,7 @@ private fun RuvenAmbientBackdrop(
         )
         Box(
             Modifier.fillMaxWidth().height(210.dp).align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color(0xFF18395A).copy(alpha = 0.26f), Color.Transparent)))
+                .background(Brush.verticalGradient(listOf(Color(0xFF18395A).copy(alpha = 0.16f + opacity * 0.14f), Color.Transparent)))
         )
     }
 }
