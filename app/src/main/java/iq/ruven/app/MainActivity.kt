@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -3338,9 +3339,15 @@ private fun ContentCard(title: String, subtitle: String, icon: ImageVector) {
     var expanded by remember(title, subtitle) { mutableStateOf(false) }
     Card(
         onClick = { expanded = !expanded },
+        modifier = Modifier.animateContentSize(
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = 0.82f,
+                stiffness = 420f
+            )
+        ),
         shape = RoundedCornerShape(20.dp),
         colors = ruvenCardColors(),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 3.dp else 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 5.dp else 1.dp)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(15.dp),
