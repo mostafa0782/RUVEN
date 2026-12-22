@@ -95,6 +95,76 @@ private val Cyan = Color(0xFF56C7E8)
 private val Canvas = Color(0xFFF4F7FC)
 private val Muted = Color(0xFF718096)
 
+private val LocalRuvenGlass = staticCompositionLocalOf { false }
+private val LocalRuvenGlassOpacity = staticCompositionLocalOf { 0.72f }
+private val LocalRuvenGlassGlow = staticCompositionLocalOf { 0.45f }
+
+@Composable
+private fun ruvenCardColors(base: Color = Color.White): CardColors {
+    val enabled = LocalRuvenGlass.current
+    val opacity = LocalRuvenGlassOpacity.current
+    val glow = LocalRuvenGlassGlow.current
+    val glass = Color(0xFF183653).copy(alpha = (0.78f + opacity * 0.17f).coerceIn(0.78f, 0.96f))
+    return CardDefaults.cardColors(
+        containerColor = if (enabled) glass else base,
+        contentColor = if (enabled) Color(0xFFEAF5FF) else Ink
+    )
+}
+
+@Composable
+private fun RuvenAmbientBackdrop(
+    modifier: Modifier = Modifier,
+    opacity: Float,
+    glow: Float,
+    blur: Float
+) {
+    val motion = androidx.compose.animation.core.rememberInfiniteTransition(label = "ruven-ambient-motion")
+    val driftX by motion.animateFloat(
+        initialValue = -42f,
+        targetValue = 42f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(9200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "ruven-ambient-x"
+    )
+    val driftY by motion.animateFloat(
+        initialValue = 34f,
+        targetValue = -34f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(11200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "ruven-ambient-y"
+    )
+    Box(modifier.fillMaxSize().background(Color(0xFF0A1426))) {
+        Box(
+            Modifier.size(390.dp).offset(x = (-105).dp + driftX.dp, y = 90.dp + driftY.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF38C8F0).copy(alpha = 0.48f * glow), Color(0xFF2464B8).copy(alpha = 0.13f * glow), Color.Transparent)
+                    ),
+                    CircleShape
+                )
+                .then(if (blur > 0f) Modifier.blur(blur.dp) else Modifier)
+        )
+        Box(
+            Modifier.size(350.dp).align(Alignment.BottomEnd).offset(x = 90.dp - driftX.dp, y = (-75).dp - driftY.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF557CFF).copy(alpha = 0.42f * glow), Color(0xFF2A4E9A).copy(alpha = 0.12f * glow), Color.Transparent)
+                    ),
+                    CircleShape
+                )
+                .then(if (blur > 0f) Modifier.blur(blur.dp) else Modifier)
+        )
+        Box(
+            Modifier.fillMaxWidth().height(210.dp).align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color(0xFF18395A).copy(alpha = 0.26f), Color.Transparent)))
+        )
+    }
+}
+
 private fun readLocalItems(prefs: SharedPreferences, key: String): List<String> = runCatching {
     val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
     (0 until array.length()).mapNotNull { index ->
@@ -978,7 +1048,14 @@ private fun RuvenAuthenticatedApp(
             }
         )
     }
-    CompositionLocalProvider(LocalEnglish provides isEnglish, LocalLayoutDirection provides (if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl), LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, settingsSnapshot.second)) {
+    CompositionLocalProvider(
+        LocalEnglish provides isEnglish,
+        LocalLayoutDirection provides (if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl),
+        LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, settingsSnapshot.second),
+        LocalRuvenGlass provides glassEnabled,
+        LocalRuvenGlassOpacity provides glassOpacity,
+        LocalRuvenGlassGlow provides glassGlow
+    ) {
         Box(Modifier.fillMaxSize()) {
             if (wallpaperBitmap != null) {
                 Image(
@@ -989,18 +1066,11 @@ private fun RuvenAuthenticatedApp(
                 )
                 if (glassEnabled) Box(Modifier.fillMaxSize().background(Color(0xFF0B1930).copy(alpha = (1f - glassOpacity).coerceIn(0.05f, 0.65f))))
             } else if (glassEnabled) {
-                Box(Modifier.fillMaxSize().background(appBackground)) {
-                    Box(
-                        Modifier.size(340.dp).offset(x = (-110).dp, y = 120.dp)
-                            .background(Brush.radialGradient(listOf(Color(0xFF56C7E8).copy(alpha = 0.65f * glassGlow), Color.Transparent)), CircleShape)
-                            .then(if (glassBlur > 0f) Modifier.blur(glassBlur.dp) else Modifier)
-                    )
-                    Box(
-                        Modifier.size(300.dp).align(Alignment.BottomEnd).offset(x = 80.dp, y = (-90).dp)
-                            .background(Brush.radialGradient(listOf(Color(0xFF5E8BFF).copy(alpha = 0.55f * glassGlow), Color.Transparent)), CircleShape)
-                            .then(if (glassBlur > 0f) Modifier.blur(glassBlur.dp) else Modifier)
-                    )
-                }
+                RuvenAmbientBackdrop(
+                    opacity = glassOpacity,
+                    glow = glassGlow,
+                    blur = glassBlur
+                )
             }
             Scaffold(containerColor = if (wallpaperBitmap != null) appBackground.copy(alpha = if (glassEnabled) 0.12f else 0.82f) else appBackground, bottomBar = {
             val tabs = buildList {
@@ -1039,8 +1109,28 @@ private fun RuvenAuthenticatedApp(
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(Modifier.fillMaxWidth().background(appSurface).padding(horizontal = 18.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(
+                            if (glassEnabled) Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF163452).copy(alpha = 0.88f),
+                                    Color(0xFF214B70).copy(alpha = 0.78f),
+                                    Color(0xFF142A46).copy(alpha = 0.9f)
+                                )
+                            ) else Brush.horizontalGradient(listOf(appSurface, appSurface))
+                        )
+                        .then(
+                            if (glassEnabled) Modifier.border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.15f + glassGlow * 0.12f),
+                                RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
+                            ) else Modifier
+                        )
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column {
                         Text(translated("RUVEN"), color = Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                         Text(ruvenText(translated("منظومتك المدرسية"), "Your school system", isEnglish), color = Muted, fontSize = 11.sp)
@@ -1083,7 +1173,10 @@ private fun RuvenAuthenticatedApp(
                         }
                     }
                 }
-                Surface(color = Color(0xFFEAF2FF), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = if (glassEnabled) Color(0xFF183B59).copy(alpha = 0.72f) else Color(0xFFEAF2FF),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1092,16 +1185,24 @@ private fun RuvenAuthenticatedApp(
                         Icon(Icons.Rounded.Info, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
                         Text(
                             "بعض الأقسام ما زالت قيد التطوير؛ المنشورات هنا تُحمّل من خادم المدرسة.",
-                            color = Color(0xFF315786), fontSize = 10.sp, lineHeight = 15.sp
+                            color = if (glassEnabled) Color(0xFFD8ECFF) else Color(0xFF315786), fontSize = 10.sp, lineHeight = 15.sp
                         )
                     }
                 }
                 AnimatedContent(targetState = tab,
                     transitionSpec = {
-                        (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
-                            slideInVertically(animationSpec = androidx.compose.animation.core.tween(220)) { it / 18 }) togetherWith
-                            (fadeOut(animationSpec = androidx.compose.animation.core.tween(140)) +
-                                androidx.compose.animation.slideOutVertically(animationSpec = androidx.compose.animation.core.tween(140)) { -it / 24 })
+                        (fadeIn(animationSpec = androidx.compose.animation.core.tween(300)) +
+                            androidx.compose.animation.scaleIn(
+                                initialScale = 0.975f,
+                                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 360f)
+                            ) +
+                            slideInVertically(animationSpec = androidx.compose.animation.core.tween(300)) { it / 22 }) togetherWith
+                            (fadeOut(animationSpec = androidx.compose.animation.core.tween(170)) +
+                                androidx.compose.animation.scaleOut(
+                                    targetScale = 0.985f,
+                                    animationSpec = androidx.compose.animation.core.tween(170)
+                                ) +
+                                androidx.compose.animation.slideOutVertically(animationSpec = androidx.compose.animation.core.tween(170)) { -it / 28 })
                     },
                     label = "ruven-tab-transition", modifier = Modifier.weight(1f)) { current ->
                     when (current) {
@@ -1256,7 +1357,7 @@ private fun SchoolWorkflowsScreen(profile: SupabaseBackend.Profile, session: Sup
                     item { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = filterTeachers, onCheckedChange = { filterTeachers = it }); Text(translated("عرض المدرسين والهيئة التربوية فقط"), color = Ink, fontSize = 12.sp) } }
                     val visibleProfiles = profiles.filter { p -> if (filterTeachers) p.role in setOf("teacher","class_supervisor","assistant_principal","principal","educational_counselor") else true }
                     items(visibleProfiles, key = { it.id }) { p ->
-                        Card(shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Card(shape = RoundedCornerShape(15.dp), colors = ruvenCardColors()) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(p.fullName, color = Ink, fontWeight = FontWeight.SemiBold)
@@ -1274,7 +1375,7 @@ private fun SchoolWorkflowsScreen(profile: SupabaseBackend.Profile, session: Sup
                     item { OutlinedTextField(sealName, { sealName = it }, label = { Text(translated("اسم الختم")) }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
                     item { OutlinedTextField(sealTitle, { sealTitle = it }, label = { Text(translated("صفة صاحب الختم")) }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
                     item { Button(onClick = { perform({ backend.createSchoolSeal(session,sealName,sealTitle); sealName = "" }, "تم إنشاء الختم.") }, enabled = !busy && sealName.trim().length >= 2 && sealTitle.trim().length >= 2, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "جارٍ الحفظ…" else "إنشاء ختم") } }
-                    items(seals, key = { it.id }) { seal -> Card(colors = CardDefaults.cardColors(containerColor = Color.White)) { Column(Modifier.fillMaxWidth().padding(12.dp)) { Text(translated("ختم: ${seal.name}"), color = Ink, fontWeight = FontWeight.Bold); Text(seal.title, color = Muted, fontSize = 12.sp); Text(translated("معرّف: ${seal.id.take(8)}…"), color = Muted, fontSize = 10.sp) } } }
+                    items(seals, key = { it.id }) { seal -> Card(colors = ruvenCardColors()) { Column(Modifier.fillMaxWidth().padding(12.dp)) { Text(translated("ختم: ${seal.name}"), color = Ink, fontWeight = FontWeight.Bold); Text(seal.title, color = Muted, fontSize = 12.sp); Text(translated("معرّف: ${seal.id.take(8)}…"), color = Muted, fontSize = 10.sp) } } }
                 }
             }
             "القرارات" -> {
@@ -1308,7 +1409,7 @@ private fun SchoolWorkflowsScreen(profile: SupabaseBackend.Profile, session: Sup
                 items(decisions, key = { it.id }) { d ->
                     val studentName = profiles.firstOrNull { it.id == d.studentId }?.fullName ?: d.studentId.take(8)
                     val seal = seals.firstOrNull { it.id == d.sealId }
-                    Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(shape = RoundedCornerShape(17.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(translated("${when(d.type) { "transfer_student" -> "قرار نقل"; "remove_student" -> "قرار حذف"; "accept_request" -> "قرار قبول"; else -> "قرار إداري" }} • $studentName"), color = Ink, fontWeight = FontWeight.Bold)
                             Text(d.reason, color = Muted, fontSize = 12.sp)
@@ -1338,7 +1439,7 @@ private fun SchoolWorkflowsScreen(profile: SupabaseBackend.Profile, session: Sup
                 items(leaves, key = { it.id }) { l ->
                     val studentName = profiles.firstOrNull { it.id == l.studentId }?.fullName ?: if (l.studentId == session.userId) profile.fullName else l.studentId.take(8)
                     val seal = seals.firstOrNull { it.id == l.sealId }
-                    Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(shape = RoundedCornerShape(17.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(studentName, color = Ink, fontWeight = FontWeight.Bold)
                             Text(translated("${l.startsOn} → ${l.endsOn} • ${l.className}"), color = Blue, fontSize = 11.sp)
@@ -1372,7 +1473,7 @@ private fun SchoolWorkflowsScreen(profile: SupabaseBackend.Profile, session: Sup
                 }
                 if (dailyReports.isEmpty()) item { Text(translated("ماكو تقارير يومية منشورة حاليًا."), color = Muted, fontSize = 12.sp) }
                 items(dailyReports, key = { it.id }) { report ->
-                    Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(shape = RoundedCornerShape(17.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(translated("${report.className} • ${report.reportDate}"), color = Ink, fontWeight = FontWeight.Bold)
                             if (report.events.isNotBlank()) { Text(translated("أحداث اليوم"), color = Blue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); Text(report.events, color = Ink, fontSize = 12.sp) }
@@ -1414,7 +1515,7 @@ private fun NotificationsScreen(
         if (items.isEmpty()) item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = ruvenCardColors()
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(22.dp),
@@ -1429,7 +1530,7 @@ private fun NotificationsScreen(
         } else items(items, key = { it.id }) { item ->
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = ruvenCardColors(),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1468,7 +1569,7 @@ private fun SettingsScreen(prefs: SharedPreferences, onSaved: () -> Unit) {
     ) {
         item { PageHeader("الإعدادات", "خصص تجربة RUVEN على هذا الجهاز.") }
         item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(translated("اللغة / Language"), color = Ink, fontWeight = FontWeight.Bold)
                     listOf("ar" to "العربية", "en" to "English", "mixed" to "Mixed • عناوين إنجليزية وشرح عربي").forEach { (value, label) ->
@@ -1647,7 +1748,7 @@ private fun OwnerSectionsScreen(session: SupabaseBackend.Session, backend: Supab
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("إجمالي الشعب" to sections.size, "مفتوحة" to sections.count { it.isOpen }, "مغلقة" to sections.count { !it.isOpen }).forEach { (label, count) ->
-                    Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(count.toString(), color = Blue, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                             Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
@@ -1657,7 +1758,7 @@ private fun OwnerSectionsScreen(session: SupabaseBackend.Session, backend: Supab
             }
         }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1727,7 +1828,7 @@ private fun OwnerSectionsScreen(session: SupabaseBackend.Session, backend: Supab
         if (!loading && sections.isNotEmpty() && filteredSections.isEmpty()) item { EmptyCard("ما لقينا شعبة مطابقة", "ابحث باسم الصف أو رمز الشعبة A–F.") }
         itemsIndexed(filteredSections, key = { _, section -> section.id }) { _, section ->
             var updating by remember(section.id) { mutableStateOf(false) }
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors()) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(translated("${section.gradeName} — شعبة ${section.sectionCode}"), color = Ink, fontWeight = FontWeight.Bold)
@@ -1795,7 +1896,7 @@ private fun OwnerAccountManagementScreen(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("كل الحسابات" to accounts.size, "طلاب" to accounts.count { it.role == "student" }, "موظفون" to accounts.count { it.role != "student" && it.role != "owner" }).forEach { (label, count) ->
-                    Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(count.toString(), color = Blue, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                             Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
@@ -1816,7 +1917,7 @@ private fun OwnerAccountManagementScreen(
             )
         }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1905,7 +2006,7 @@ private fun OwnerAccountManagementScreen(
             var className by remember(account.id, account.className) { mutableStateOf(account.className.orEmpty()) }
             var menuExpanded by remember { mutableStateOf(false) }
             var saving by remember(account.id) { mutableStateOf(false) }
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Column(
                     Modifier.fillMaxWidth().padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -2121,7 +2222,7 @@ private fun HomeScreen(
                     SummaryCard(ruvenText(translated("التحاضير"), "Preparations", isEnglish), prepCount.toString(), ruvenText(translated("تحاضير"), "preparations", isEnglish), Icons.Rounded.Description, Modifier.weight(1f))
                 }
                 androidx.compose.animation.AnimatedVisibility(visible = showAllStats) {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors()) {
                         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(ruvenText(translated("تفاصيل المساحة"), "Workspace details", isEnglish), color = Ink, fontWeight = FontWeight.Bold)
                             Text(translated("منشورات الخادم: ${remoteItems.size}"), color = Muted, fontSize = 12.sp)
@@ -2195,7 +2296,7 @@ private fun HomeScreen(
             }
         }
         item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE7F0FF)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Person, contentDescription = null, tint = Blue)
@@ -2235,7 +2336,7 @@ private fun QuickActionCard(
         onClick = onClick,
         modifier = modifier.heightIn(min = 112.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = ruvenCardColors(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -2306,7 +2407,7 @@ private fun TeacherAssignmentsScreen(
             }
         }
         item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("إضافة تكليف جديد", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     if (teachers.isEmpty()) {
@@ -2383,7 +2484,7 @@ private fun TeacherAssignmentsScreen(
         else if (assignments.isEmpty()) item {
             EmptyCard("لا توجد تكليفات بعد", "أضف مادة وشعبة لكل أستاذ حتى تظهر له أدوات النشر في حسابه.")
         } else items(assignments, key = { it.id }) { assignment ->
-            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(17.dp), colors = ruvenCardColors()) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2484,7 +2585,7 @@ private fun ServerSchoolItemsScreen(
             }
         }
         if (canOpenComposer) item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
@@ -2633,7 +2734,7 @@ private fun ServerSchoolItemsScreen(
             )
         }
         if (visibleItems.isEmpty()) item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = Muted, modifier = Modifier.size(28.dp))
                     Text(translated(if (search.isBlank()) "ماكو محتوى منشور بهذا القسم حالياً." else "ماكو نتائج مطابقة للبحث."), color = Ink, fontWeight = FontWeight.SemiBold)
@@ -2642,7 +2743,7 @@ private fun ServerSchoolItemsScreen(
             }
         }
         items(visibleItems, key = { it.id }) { item ->
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(1.dp)) {
+            Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors(), elevation = CardDefaults.cardElevation(1.dp)) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(item.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     if (!item.subjectName.isNullOrBlank() || !item.className.isNullOrBlank()) {
@@ -2689,7 +2790,7 @@ private fun ScheduleScreen(role: SchoolRole, schedules: MutableList<String>, sch
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item { PageHeader("الجدول الدراسي", "ارفع الجدول كـ PDF أو صورة، أو اكتبه مباشرة.") }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = ruvenCardColors()) {
                 Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2754,7 +2855,7 @@ private fun ScheduleScreen(role: SchoolRole, schedules: MutableList<String>, sch
         else itemsIndexed(filteredSchedules, key = { _, indexed -> indexed.index }) { _, indexed ->
             val i = indexed.index
             val entry = indexed.value
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(entry, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 21.sp)
                     Text(translated("جدول محلي ") + (i + 1), color = Muted, fontSize = 11.sp)
@@ -2793,7 +2894,7 @@ private fun HomeworkScreen(role: SchoolRole, homework: MutableList<String>, repo
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item { PageHeader("الواجبات", "نشر حسب المادة وصلاحيات الإدارة.") }
         if (canSeeHomeworkForm) item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = ruvenCardColors()) {
                 Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2816,7 +2917,7 @@ private fun HomeworkScreen(role: SchoolRole, homework: MutableList<String>, repo
             }
         } else item { EmptyCard("عرض الواجبات", "المدرس ينشر لمادته، والإدارة تدير المحتوى حسب الصلاحيات.") }
         if (canReport) item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(translated("متابعة الواجبات"), color = Ink, fontWeight = FontWeight.Bold)
                     Text(translated("مراقب الشعبة يرسل بلاغاً للمدير إذا احتاج واجب إلى تعديل أو حذف، ولا يحذفه بنفسه."), color = Muted, fontSize = 12.sp)
@@ -2854,7 +2955,7 @@ private fun HomeworkScreen(role: SchoolRole, homework: MutableList<String>, repo
         else itemsIndexed(filteredHomework, key = { _, indexed -> indexed.index }) { _, indexed ->
             val i = indexed.index
             val entry = indexed.value
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(18.dp), colors = ruvenCardColors()) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(entry, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(translated("واجب تجريبي ") + (i + 1), color = Muted, fontSize = 11.sp)
@@ -2898,7 +2999,7 @@ private fun PreparationsScreen(role: SchoolRole, preparations: MutableList<Strin
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item { PageHeader("التحاضير", "دفتر رقمي لتحضير الدروس وأهدافها وخطوات شرحها.") }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(22.dp), colors = ruvenCardColors()) {
                 Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
@@ -2978,7 +3079,7 @@ private fun NoticesScreen(role: SchoolRole, announcements: MutableList<String>) 
         if (canPublish) item {
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = ruvenCardColors(),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -3089,7 +3190,7 @@ private fun NoticesScreen(role: SchoolRole, announcements: MutableList<String>) 
                 Card(
                     onClick = { expanded = !expanded },
                     shape = RoundedCornerShape(21.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = ruvenCardColors(),
                     elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 3.dp else 1.dp)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -3151,12 +3252,22 @@ private fun NoticesScreen(role: SchoolRole, announcements: MutableList<String>) 
 private fun PageHeader(title: String, subtitle: String) {
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        modifier = Modifier.fillMaxWidth()
+        colors = ruvenCardColors(Color.Transparent),
+        modifier = Modifier.fillMaxWidth().then(
+            if (LocalRuvenGlass.current) Modifier.border(
+                1.dp,
+                Color.White.copy(alpha = 0.20f + LocalRuvenGlassGlow.current * 0.12f),
+                RoundedCornerShape(24.dp)
+            ) else Modifier
+        )
     ) {
         Row(
             Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFFEAF2FF), Color.White, Color(0xFFE6FAFC))))
+                .background(
+                    if (LocalRuvenGlass.current) Brush.linearGradient(
+                        listOf(Color(0xFF234E70).copy(alpha = 0.88f), Color(0xFF173653).copy(alpha = 0.92f), Color(0xFF24516B).copy(alpha = 0.86f))
+                    ) else Brush.linearGradient(listOf(Color(0xFFEAF2FF), Color.White, Color(0xFFE6FAFC)))
+                )
                 .padding(horizontal = 17.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
@@ -3169,8 +3280,8 @@ private fun PageHeader(title: String, subtitle: String) {
                 Icon(Icons.Rounded.School, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(translated(title), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text(translated(subtitle), color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                Text(translated(title), color = if (LocalRuvenGlass.current) Color.White else Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text(translated(subtitle), color = if (LocalRuvenGlass.current) Color(0xFFC2D8EB) else Muted, fontSize = 12.sp, lineHeight = 19.sp)
             }
         }
     }
@@ -3186,7 +3297,7 @@ private fun SectionHeading(title: String, subtitle: String) {
 
 @Composable
 private fun SummaryCard(title: String, value: String, caption: String, icon: ImageVector, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier = modifier, shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF2FF)), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(19.dp))
@@ -3204,7 +3315,7 @@ private fun ContentCard(title: String, subtitle: String, icon: ImageVector) {
     Card(
         onClick = { expanded = !expanded },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = ruvenCardColors(),
         elevation = CardDefaults.cardElevation(defaultElevation = if (expanded) 3.dp else 1.dp)
     ) {
         Row(
@@ -3255,7 +3366,7 @@ private fun ContentCard(title: String, subtitle: String, icon: ImageVector) {
 
 @Composable
 private fun EmptyCard(title: String, description: String) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(shape = RoundedCornerShape(20.dp), colors = ruvenCardColors()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF2FF)), contentAlignment = Alignment.Center) {
